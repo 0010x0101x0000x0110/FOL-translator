@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FOL ↔ Lenguaje Natural</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #FAF7F2;
+  --bg2:     #F3EDE3;
+  --bg3:     #EAE2D6;
+  --border:  #D6CCC0;
+  --border2: #C4B9A8;
+  --ink:     #1C1917;
+  --ink2:    #44403C;
+  --ink3:    #78716C;
+  --accent:  #B45309;
+  --accent2: #C2410C;
+  --green:   #15803D;
+  --blue:    #1D4ED8;
+  --red:     #DC2626;
+  --gold:    #D97706;
+  --radius:  10px;
+  --shadow:  0 2px 16px rgba(28,25,23,.08);
+}
+
+* { box-sizing:border-box; margin:0; padding:0; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Subtle paper texture via SVG bg */
+body::before {
+  content:'';
+  position:fixed;inset:0;z-index:0;
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='60' height='60' filter='url(%23n)' opacity='0.018'/%3E%3C/svg%3E");
+  pointer-events:none;
+}
+
+.app { position:relative;z-index:1; max-width:1060px; margin:0 auto; padding:0 24px 80px; }
+
+/* ── HEADER ── */
+header {
+  padding: 52px 0 40px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 38px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.header-left {}
+.eyebrow {
+  font-family:'DM Mono',monospace;
+  font-size:11px;
+  letter-spacing:3px;
+  text-transform:uppercase;
+  color:var(--accent);
+  margin-bottom:12px;
+}
+h1 {
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(2.4rem,5vw,4rem);
+  font-weight:700;
+  line-height:1.0;
+  color:var(--ink);
+}
+h1 em { color:var(--accent); font-style:italic; }
+.subtitle {
+  margin-top:10px;
+  font-size:.92rem;
+  color:var(--ink3);
+  font-weight:300;
+  max-width:460px;
+  line-height:1.6;
+}
+.header-formula {
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.55rem;
+  font-style:italic;
+  color:var(--ink3);
+  text-align:right;
+  line-height:1.8;
+  user-select:none;
+}
+
+/* ── TABS ── */
+.tabs {
+  display:flex;gap:0;
+  border-bottom:2px solid var(--ink);
+  margin-bottom:34px;
+  flex-wrap:wrap;
+}
+.tab {
+  font-family:'DM Mono',monospace;
+  font-size:11.5px;
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  font-weight:500;
+  padding:12px 22px;
+  border:none;background:none;
+  color:var(--ink3);
+  cursor:pointer;
+  border-bottom:3px solid transparent;
+  margin-bottom:-2px;
+  transition:color .15s, border-color .15s;
+}
+.tab:hover { color:var(--ink); }
+.tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+/* ── PANELS ── */
+.panel { display:none; animation:rise .25s ease; }
+.panel.active { display:block; }
+@keyframes rise { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+/* ── CARD ── */
+.card {
+  background:white;
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:28px 30px;
+  margin-bottom:20px;
+  box-shadow: var(--shadow);
+}
+.card-title {
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.35rem;
+  font-weight:600;
+  color:var(--ink);
+  margin-bottom:14px;
+  display:flex;align-items:center;gap:10px;
+}
+.card-title .icon { font-size:1.1rem; }
+
+/* ── DIRECTION TOGGLE ── */
+.dir-toggle {
+  display:inline-flex;
+  border:1.5px solid var(--border2);
+  border-radius:8px;
+  overflow:hidden;
+  margin-bottom:22px;
+}
+.dir-btn {
+  font-family:'DM Mono',monospace;
+  font-size:11px;
+  letter-spacing:1px;
+  text-transform:uppercase;
+  padding:9px 18px;
+  border:none;
+  background:none;
+  color:var(--ink3);
+  cursor:pointer;
+  transition:all .15s;
+}
+.dir-btn.active {
+  background:var(--ink);
+  color:var(--bg);
+}
+.dir-arrow {
+  display:flex;align-items:center;
+  font-size:1rem;
+  color:var(--border2);
+  padding:0 4px;
+  user-select:none;
+}
+
+/* ── TRANSLATE AREA ── */
+.translate-grid {
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  gap:16px;
+  align-items:start;
+  margin-bottom:16px;
+}
+@media(max-width:700px){
+  .translate-grid{grid-template-columns:1fr;grid-template-rows:auto auto auto;}
+  .mid-arrow{display:none;}
+}
+.t-panel-label {
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  color:var(--ink3);
+  margin-bottom:8px;
+}
+textarea {
+  width:100%;
+  background:var(--bg);
+  border:1.5px solid var(--border);
+  border-radius:8px;
+  padding:14px 16px;
+  font-family:'DM Mono',monospace;
+  font-size:.95rem;
+  color:var(--ink);
+  resize:vertical;
+  min-height:130px;
+  outline:none;
+  line-height:1.6;
+  transition:border-color .2s;
+}
+textarea:focus { border-color:var(--accent); }
+textarea.output-area {
+  background:var(--bg2);
+  color:var(--ink2);
+  border-style:dashed;
+  cursor:default;
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.05rem;
+  font-style:italic;
+  line-height:1.7;
+}
+textarea.output-area.fol-out {
+  font-family:'DM Mono',monospace;
+  font-style:normal;
+  font-size:.92rem;
+  color:var(--accent2);
+}
+.mid-arrow {
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.6rem;
+  color:var(--border2);
+  padding-top:28px;
+  user-select:none;
+}
+
+/* ── SYMBOL BAR ── */
+.sym-bar {
+  display:flex;flex-wrap:wrap;gap:6px;
+  margin-bottom:14px;
+}
+.sym-btn {
+  font-family:'DM Mono',monospace;
+  font-size:.85rem;
+  padding:5px 11px;
+  border:1.5px solid var(--border);
+  border-radius:6px;
+  background:white;
+  color:var(--ink2);
+  cursor:pointer;
+  transition:all .15s;
+  user-select:none;
+}
+.sym-btn:hover { border-color:var(--accent);color:var(--accent);background:var(--bg2); }
+.sym-sep { width:1px;background:var(--border);margin:0 2px; }
+
+/* ── BUTTONS ── */
+.btn {
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:'DM Sans',sans-serif;
+  font-size:.88rem;
+  font-weight:600;
+  padding:11px 22px;
+  border-radius:8px;
+  border:none;
+  cursor:pointer;
+  transition:all .15s;
+}
+.btn-primary {
+  background:var(--ink);
+  color:var(--bg);
+}
+.btn-primary:hover { background:var(--accent2); }
+.btn-primary:active { transform:scale(.97); }
+.btn-secondary {
+  background:white;
+  color:var(--ink);
+  border:1.5px solid var(--border2);
+}
+.btn-secondary:hover { border-color:var(--ink); }
+.btn-sm {
+  font-size:.78rem;
+  padding:6px 13px;
+  border-radius:6px;
+  border:1px solid var(--border);
+  background:white;
+  color:var(--ink3);
+  cursor:pointer;
+  font-family:'DM Mono',monospace;
+  letter-spacing:.5px;
+  transition:all .15s;
+}
+.btn-sm:hover { border-color:var(--accent);color:var(--accent); }
+.action-row { display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px; }
+
+/* ── ANALYSIS BOX ── */
+.analysis-box {
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:16px 18px;
+  margin-top:16px;
+  display:none;
+}
+.analysis-box.visible { display:block;animation:rise .2s ease; }
+.analysis-title {
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  color:var(--ink3);
+  margin-bottom:10px;
+}
+.analysis-body { font-size:.9rem;color:var(--ink2);line-height:1.7; }
+.analysis-body strong { color:var(--ink);font-weight:600; }
+.analysis-body code {
+  font-family:'DM Mono',monospace;
+  font-size:.84rem;
+  background:var(--bg3);
+  border:1px solid var(--border);
+  border-radius:4px;
+  padding:1px 6px;
+  color:var(--accent2);
+}
+
+/* ── SPINNER ── */
+.spinner {
+  display:none;
+  width:18px;height:18px;
+  border:2.5px solid var(--border);
+  border-top-color:var(--accent);
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading .spinner{display:inline-block;}
+.loading .btn-text{opacity:.4;}
+
+/* ── ERROR / SUCCESS CHIPS ── */
+.chip {
+  display:inline-flex;align-items:center;gap:6px;
+  font-family:'DM Mono',monospace;
+  font-size:.78rem;
+  padding:4px 12px;
+  border-radius:20px;
+  font-weight:500;
+}
+.chip-err { background:rgba(220,38,38,.08);color:var(--red);border:1px solid rgba(220,38,38,.2); }
+.chip-ok  { background:rgba(21,128,61,.08);color:var(--green);border:1px solid rgba(21,128,61,.2); }
+
+/* ── REFERENCE TABLE ── */
+table {
+  width:100%;border-collapse:collapse;
+  font-size:.9rem;
+}
+thead th {
+  background:var(--bg2);
+  padding:10px 14px;
+  text-align:left;
+  border:1px solid var(--border);
+  font-family:'DM Mono',monospace;
+  font-size:.78rem;
+  letter-spacing:1px;
+  text-transform:uppercase;
+  color:var(--ink3);
+  font-weight:500;
+}
+tbody td {
+  padding:11px 14px;
+  border:1px solid var(--border);
+  vertical-align:top;
+  color:var(--ink2);
+  line-height:1.6;
+}
+tbody td:first-child {
+  font-family:'DM Mono',monospace;
+  font-size:1.05rem;
+  color:var(--accent2);
+  font-weight:500;
+  white-space:nowrap;
+}
+tbody tr:hover td { background:var(--bg2); }
+
+/* ── EXAMPLES ── */
+.ex-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px; }
+.ex-card {
+  background:white;
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:18px 20px;
+  cursor:pointer;
+  transition:all .18s;
+  box-shadow:var(--shadow);
+}
+.ex-card:hover {
+  border-color:var(--accent);
+  box-shadow:0 4px 24px rgba(180,83,9,.1);
+  transform:translateY(-2px);
+}
+.ex-fol {
+  font-family:'DM Mono',monospace;
+  font-size:.85rem;
+  color:var(--accent2);
+  margin-bottom:8px;
+  line-height:1.5;
+  word-break:break-all;
+}
+.ex-nl {
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.05rem;
+  font-style:italic;
+  color:var(--ink2);
+  line-height:1.5;
+  margin-bottom:8px;
+}
+.ex-tag {
+  display:inline-block;
+  font-family:'DM Mono',monospace;
+  font-size:.7rem;
+  letter-spacing:1px;
+  padding:2px 9px;
+  border-radius:4px;
+  background:var(--bg2);
+  color:var(--ink3);
+  border:1px solid var(--border);
+  text-transform:uppercase;
+}
+.ex-section-title {
+  font-family:'Cormorant Garamond',serif;
+  font-size:1.25rem;
+  font-weight:600;
+  color:var(--ink);
+  margin:28px 0 14px;
+  padding-bottom:8px;
+  border-bottom:1px solid var(--border);
+}
+
+/* ── CONSTRUCTOR ── */
+.builder-row {
+  display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  margin-bottom:10px;
+}
+select {
+  font-family:'DM Mono',monospace;
+  font-size:.85rem;
+  background:var(--bg);
+  border:1.5px solid var(--border);
+  border-radius:7px;
+  padding:8px 12px;
+  color:var(--ink2);
+  outline:none;
+  cursor:pointer;
+}
+select:focus { border-color:var(--accent); }
+input[type=text] {
+  font-family:'DM Mono',monospace;
+  font-size:.88rem;
+  background:var(--bg);
+  border:1.5px solid var(--border);
+  border-radius:7px;
+  padding:8px 12px;
+  color:var(--ink2);
+  outline:none;
+  transition:border-color .2s;
+  width:120px;
+}
+input[type=text]:focus { border-color:var(--accent); }
+.built-formula {
+  font-family:'DM Mono',monospace;
+  font-size:1.15rem;
+  color:var(--accent2);
+  background:var(--bg2);
+  border:1.5px dashed var(--border2);
+  border-radius:8px;
+  padding:14px 18px;
+  min-height:52px;
+  margin:14px 0;
+  letter-spacing:.3px;
+  word-break:break-all;
+}
+.builder-steps { counter-reset:step; }
+.builder-step {
+  display:flex;align-items:flex-start;gap:14px;
+  padding:14px 0;
+  border-bottom:1px solid var(--border);
+}
+.builder-step:last-child { border-bottom:none; }
+.step-num {
+  counter-increment:step;
+  min-width:28px;height:28px;
+  border-radius:50%;
+  background:var(--ink);
+  color:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'DM Mono',monospace;
+  font-size:.78rem;
+  font-weight:500;
+  flex-shrink:0;
+  margin-top:2px;
+}
+.step-label {
+  font-size:.88rem;
+  font-weight:600;
+  color:var(--ink);
+  margin-bottom:8px;
+}
+.step-desc { font-size:.83rem;color:var(--ink3);line-height:1.6; }
+
+p { font-size:.92rem;color:var(--ink3);line-height:1.7;margin-bottom:10px; }
+p:last-child{margin-bottom:0;}
+strong { color:var(--ink);font-weight:600; }
+
+hr.thin { border:none;border-top:1px solid var(--border);margin:20px 0; }
+
+/* ── QUANT CARDS ── */
+.quant-cards { display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px; }
+@media(max-width:500px){.quant-cards{grid-template-columns:1fr;}}
+.quant-card {
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:18px 20px;
+}
+.quant-sym {
+  font-family:'Cormorant Garamond',serif;
+  font-size:2.8rem;
+  font-weight:700;
+  color:var(--accent);
+  line-height:1;
+  margin-bottom:8px;
+}
+.quant-name { font-weight:600;font-size:.95rem;color:var(--ink);margin-bottom:4px; }
+.quant-read { font-family:'DM Mono',monospace;font-size:.8rem;color:var(--ink3);margin-bottom:8px; }
+.quant-ex { font-family:'DM Mono',monospace;font-size:.82rem;color:var(--blue);margin-bottom:4px; }
+.quant-nl { font-family:'Cormorant Garamond',serif;font-size:.98rem;font-style:italic;color:var(--ink2); }
+
+/* ── COPY BTN ── */
+.copy-btn {
+  font-family:'DM Mono',monospace;font-size:.75rem;letter-spacing:.5px;
+  padding:4px 12px;border-radius:5px;
+  border:1px solid var(--border);background:white;color:var(--ink3);
+  cursor:pointer;transition:all .15s;
+}
+.copy-btn:hover{border-color:var(--accent);color:var(--accent);}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER -->
+<header>
+  <div class="header-left">
+    <div class="eyebrow">Lógica de Primer Orden</div>
+    <h1>FOL ↔ <em>Lenguaje</em><br>Natural</h1>
+    <p class="subtitle">Traduce entre fórmulas de lógica de primer orden y español. Bidireccional, interactivo y asistido por IA.</p>
+  </div>
+  <div class="header-formula">
+    ∀x(H(x) → M(x))<br>
+    <span style="font-size:1rem;color:var(--border2);">↕</span><br>
+    Todo hombre es mortal
+  </div>
+</header>
+
+<!-- TABS -->
+<nav class="tabs">
+  <button class="tab active" onclick="showTab('traducir',this)">⇄ Traducir</button>
+  <button class="tab" onclick="showTab('referencia',this)">§ Referencia</button>
+  <button class="tab" onclick="showTab('ejemplos',this)">⊞ Ejemplos</button>
+  <button class="tab" onclick="showTab('constructor',this)">∴ Constructor</button>
+</nav>
+
+<!-- ══ TRADUCIR ══ -->
+<div id="tab-traducir" class="panel active">
+
+  <div class="card">
+    <div class="card-title"><span class="icon">⇄</span> Traductor Bidireccional</div>
+    <p>Selecciona la dirección de traducción, escribe tu expresión y presiona <strong>Traducir</strong>. La IA analiza la estructura lógica y genera la traducción con explicación.</p>
+
+    <!-- Direction toggle -->
+    <div style="margin:18px 0 10px;">
+      <div class="dir-toggle">
+        <button class="dir-btn active" id="btn-fol2nl" onclick="setDir('fol2nl')">FOL</button>
+        <span class="dir-arrow">→</span>
+        <button class="dir-btn" id="btn-fol2nl-r" onclick="setDir('fol2nl')" style="display:none"></button>
+        <button class="dir-btn" id="btn-nl2fol" onclick="setDir('nl2fol')">Español</button>
+      </div>
+      <span id="dir-label" style="font-family:'DM Mono',monospace;font-size:.78rem;color:var(--ink3);margin-left:14px;">FOL → Lenguaje Natural</span>
+    </div>
+
+    <!-- Symbol bar (shown only in FOL mode) -->
+    <div id="sym-bar-wrap">
+      <div class="sym-bar" id="sym-bar">
+        <button class="sym-btn" onclick="ins('∀')">∀</button>
+        <button class="sym-btn" onclick="ins('∃')">∃</button>
+        <button class="sym-btn" onclick="ins('¬')">¬</button>
+        <div class="sym-sep"></div>
+        <button class="sym-btn" onclick="ins('∧')">∧</button>
+        <button class="sym-btn" onclick="ins('∨')">∨</button>
+        <button class="sym-btn" onclick="ins('→')">→</button>
+        <button class="sym-btn" onclick="ins('↔')">↔</button>
+        <div class="sym-sep"></div>
+        <button class="sym-btn" onclick="ins('(')"> ( </button>
+        <button class="sym-btn" onclick="ins(')')"> ) </button>
+        <button class="sym-btn" onclick="ins('x')">x</button>
+        <button class="sym-btn" onclick="ins('y')">y</button>
+        <button class="sym-btn" onclick="ins('z')">z</button>
+        <div class="sym-sep"></div>
+        <button class="sym-btn" onclick="ins('P(x)')">P(x)</button>
+        <button class="sym-btn" onclick="ins('Q(x,y)')">Q(x,y)</button>
+      </div>
+    </div>
+
+    <!-- Input / Output grid -->
+    <div class="translate-grid">
+      <div>
+        <div class="t-panel-label" id="inp-label">Entrada — Fórmula FOL</div>
+        <textarea id="t-input" placeholder="∀x(H(x) → M(x))" rows="6" onkeydown="if(event.ctrlKey&&event.key==='Enter')doTranslate()"></textarea>
+      </div>
+      <div class="mid-arrow">⟶</div>
+      <div>
+        <div class="t-panel-label" id="out-label">Salida — Lenguaje Natural</div>
+        <textarea id="t-output" class="output-area" readonly placeholder="La traducción aparecerá aquí..." rows="6"></textarea>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-primary" id="translate-btn" onclick="doTranslate()">
+        <div class="spinner" id="spinner"></div>
+        <span class="btn-text">Traducir</span>
+      </button>
+      <button class="btn btn-secondary" onclick="clearAll()">Limpiar</button>
+      <button class="btn-sm" onclick="loadRandom()">Ejemplo aleatorio</button>
+      <span id="status-chip"></span>
+    </div>
+
+    <!-- Analysis box -->
+    <div class="analysis-box" id="analysis-box">
+      <div class="analysis-title">Análisis de la traducción</div>
+      <div class="analysis-body" id="analysis-body"></div>
+    </div>
+  </div>
+
+  <!-- Quick examples chips -->
+  <div class="card">
+    <div class="card-title"><span class="icon">⚡</span> Ejemplos Rápidos</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;" id="quick-chips"></div>
+  </div>
+
+</div>
+
+<!-- ══ REFERENCIA ══ -->
+<div id="tab-referencia" class="panel">
+
+  <!-- Quantifiers -->
+  <div class="card">
+    <div class="card-title"><span class="icon">∀</span> Cuantificadores</div>
+    <div class="quant-cards">
+      <div class="quant-card">
+        <div class="quant-sym">∀</div>
+        <div class="quant-name">Cuantificador Universal</div>
+        <div class="quant-read">"para todo" · "para cada" · "todo"</div>
+        <div class="quant-ex">∀x P(x)</div>
+        <div class="quant-nl">Todo individuo tiene la propiedad P.</div>
+        <hr class="thin">
+        <div class="quant-ex">∀x(H(x) → M(x))</div>
+        <div class="quant-nl">Todo ser humano es mortal.</div>
+      </div>
+      <div class="quant-card">
+        <div class="quant-sym">∃</div>
+        <div class="quant-name">Cuantificador Existencial</div>
+        <div class="quant-read">"existe" · "hay al menos un" · "algún"</div>
+        <div class="quant-ex">∃x P(x)</div>
+        <div class="quant-nl">Existe al menos un individuo con P.</div>
+        <hr class="thin">
+        <div class="quant-ex">∃x(H(x) ∧ F(x))</div>
+        <div class="quant-nl">Existe un ser humano que es filósofo.</div>
+      </div>
+      <div class="quant-card">
+        <div class="quant-sym">∄</div>
+        <div class="quant-name">No Existencia</div>
+        <div class="quant-read">"no existe ningún" · "ningún"</div>
+        <div class="quant-ex">¬∃x P(x)</div>
+        <div class="quant-nl">No existe ningún individuo con P.</div>
+        <hr class="thin">
+        <div class="quant-ex">≡ ∀x ¬P(x)</div>
+        <div class="quant-nl">Todo individuo carece de P.</div>
+      </div>
+      <div class="quant-card">
+        <div class="quant-sym">∃!</div>
+        <div class="quant-name">Unicidad Existencial</div>
+        <div class="quant-read">"existe exactamente uno" · "hay uno y sólo uno"</div>
+        <div class="quant-ex">∃!x P(x)</div>
+        <div class="quant-nl">Existe exactamente un individuo con P.</div>
+        <hr class="thin">
+        <div class="quant-ex">∃x(P(x)∧∀y(P(y)→y=x))</div>
+        <div class="quant-nl">Forma expandida de la unicidad.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connectives reference -->
+  <div class="card">
+    <div class="card-title"><span class="icon">⊕</span> Conectivos Lógicos en FOL</div>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead><tr><th>Símbolo</th><th>Nombre</th><th>Alternativas</th><th>Lectura en español</th><th>Uso típico en FOL</th></tr></thead>
+      <tbody>
+        <tr><td>¬</td><td>Negación</td><td>!, ~, not</td><td>"no es el caso que"</td><td>¬P(x) — x no tiene P</td></tr>
+        <tr><td>∧</td><td>Conjunción</td><td>&amp;, and</td><td>"y", "además"</td><td>∃x(P(x)∧Q(x)) — existe x con P y Q</td></tr>
+        <tr><td>∨</td><td>Disyunción</td><td>|, or</td><td>"o (al menos)"</td><td>∀x(P(x)∨Q(x)) — todo x tiene P o Q</td></tr>
+        <tr><td>→</td><td>Condicional</td><td>->, ⊃</td><td>"si… entonces"</td><td>∀x(P(x)→Q(x)) — todo P es Q</td></tr>
+        <tr><td>↔</td><td>Bicondicional</td><td>&lt;->, ≡</td><td>"si y sólo si"</td><td>∀x(P(x)↔Q(x)) — P es equivalente a Q</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- Patterns -->
+  <div class="card">
+    <div class="card-title"><span class="icon">⊞</span> Patrones de Traducción Fundamentales</div>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead><tr><th>Patrón FOL</th><th>Patrón en español</th><th>Notas</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>∀x(F(x) → G(x))</td>
+          <td>Todo F es G</td>
+          <td>El condicional es el patrón estándar del universal.</td>
+        </tr>
+        <tr>
+          <td>∃x(F(x) ∧ G(x))</td>
+          <td>Algún F es G</td>
+          <td>La conjunción es el patrón estándar del existencial.</td>
+        </tr>
+        <tr>
+          <td>¬∃x(F(x) ∧ G(x))</td>
+          <td>Ningún F es G</td>
+          <td>Equivale a ∀x(F(x) → ¬G(x)).</td>
+        </tr>
+        <tr>
+          <td>¬∀x F(x)</td>
+          <td>No todo es F</td>
+          <td>Equivale a ∃x ¬F(x) (al menos uno no es F).</td>
+        </tr>
+        <tr>
+          <td>∀x∀y(R(x,y) → R(y,x))</td>
+          <td>R es simétrica</td>
+          <td>Cuantificadores anidados expresan relaciones.</td>
+        </tr>
+        <tr>
+          <td>∀x R(x,x)</td>
+          <td>R es reflexiva</td>
+          <td>Todo individuo se relaciona consigo mismo.</td>
+        </tr>
+        <tr>
+          <td>∀x∀y∀z((R(x,y)∧R(y,z))→R(x,z))</td>
+          <td>R es transitiva</td>
+          <td>Clásico patrón de orden parcial.</td>
+        </tr>
+        <tr>
+          <td>∃x∀y R(x,y)</td>
+          <td>Hay un x que R con todo</td>
+          <td>El orden de cuantificadores importa: ≠ ∀y∃x R(x,y).</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- Duality laws -->
+  <div class="card">
+    <div class="card-title"><span class="icon">≡</span> Leyes de Dualidad (De Morgan cuantificacional)</div>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead><tr><th>Fórmula</th><th>Equivalente</th><th>Lectura</th></tr></thead>
+      <tbody>
+        <tr><td>¬∀x P(x)</td><td>∃x ¬P(x)</td><td>"No todo P" ≡ "Existe un no-P"</td></tr>
+        <tr><td>¬∃x P(x)</td><td>∀x ¬P(x)</td><td>"No existe P" ≡ "Todo es no-P"</td></tr>
+        <tr><td>∀x(P(x)∧Q(x))</td><td>∀x P(x) ∧ ∀x Q(x)</td><td>El universal distribuye sobre ∧</td></tr>
+        <tr><td>∃x(P(x)∨Q(x))</td><td>∃x P(x) ∨ ∃x Q(x)</td><td>El existencial distribuye sobre ∨</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ EJEMPLOS ══ -->
+<div id="tab-ejemplos" class="panel">
+  <div class="card">
+    <div class="card-title"><span class="icon">⊞</span> Biblioteca de Ejemplos</div>
+    <p>Haz clic en cualquier tarjeta para cargarla en el traductor.</p>
+    <div id="examples-container"></div>
+  </div>
+</div>
+
+<!-- ══ CONSTRUCTOR ══ -->
+<div id="tab-constructor" class="panel">
+  <div class="card">
+    <div class="card-title"><span class="icon">∴</span> Constructor Guiado de Fórmulas FOL</div>
+    <p>Construye fórmulas FOL paso a paso. El resultado se puede enviar al traductor directamente.</p>
+
+    <div class="builder-steps">
+
+      <div class="builder-step">
+        <div class="step-num"></div>
+        <div style="flex:1">
+          <div class="step-label">Tipo de cuantificación</div>
+          <div class="step-desc" style="margin-bottom:10px;">¿Tu enunciado habla de todos los individuos o de la existencia de alguno?</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="b-quant" onchange="buildFormula()">
+              <option value="∀">∀ — Universal ("todo", "cada")</option>
+              <option value="∃">∃ — Existencial ("existe", "algún")</option>
+              <option value="¬∃">¬∃ — Negación existencial ("ningún")</option>
+              <option value="∃!">∃! — Unicidad ("exactamente uno")</option>
+            </select>
+            <input type="text" id="b-var" value="x" maxlength="2" oninput="buildFormula()" style="width:60px;">
+            <span style="align-self:center;font-family:'DM Mono',monospace;font-size:.85rem;color:var(--ink3);">variable</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="builder-step">
+        <div class="step-num"></div>
+        <div style="flex:1">
+          <div class="step-label">Predicado del dominio (restricción)</div>
+          <div class="step-desc" style="margin-bottom:10px;">¿De qué tipo de individuos hablas? Escribe el predicado que los caracteriza.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="b-dom" value="H" maxlength="12" oninput="buildFormula()" placeholder="H, Human, Mortal…">
+            <span style="font-family:'DM Mono',monospace;font-size:.9rem;color:var(--ink3);">(</span>
+            <span id="b-var-echo" style="font-family:'DM Mono',monospace;font-size:.9rem;color:var(--accent2);">x</span>
+            <span style="font-family:'DM Mono',monospace;font-size:.9rem;color:var(--ink3);">)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="builder-step">
+        <div class="step-num"></div>
+        <div style="flex:1">
+          <div class="step-label">Conectivo principal</div>
+          <div class="step-desc" style="margin-bottom:10px;">¿Cómo se relaciona el dominio con la propiedad?</div>
+          <select id="b-conn" onchange="buildFormula()">
+            <option value="→">→ condicional — "es" / "implica" (universal)</option>
+            <option value="∧">∧ conjunción — "y además" (existencial)</option>
+            <option value="↔">↔ bicondicional — "si y sólo si"</option>
+            <option value="∨">∨ disyunción — "o bien"</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="builder-step">
+        <div class="step-num"></div>
+        <div style="flex:1">
+          <div class="step-label">Predicado de la propiedad</div>
+          <div class="step-desc" style="margin-bottom:10px;">¿Qué propiedad se afirma o niega del individuo?</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="b-neg" onchange="buildFormula()">
+              <option value="">Sin negación</option>
+              <option value="¬">¬ Negar la propiedad</option>
+            </select>
+            <input type="text" id="b-prop" value="M" maxlength="12" oninput="buildFormula()" placeholder="M, Mortal, F…">
+            <span style="font-family:'DM Mono',monospace;font-size:.9rem;color:var(--ink3);">(</span>
+            <span id="b-var-echo2" style="font-family:'DM Mono',monospace;font-size:.9rem;color:var(--accent2);">x</span>
+            <span style="font-family:'DM Mono',monospace;font-size:.9rem;color:var(--ink3);">)</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="built-formula" id="built-formula">∀x(H(x) → M(x))</div>
+
+    <div class="action-row">
+      <button class="btn btn-primary" onclick="sendToTranslator()">Enviar al traductor →</button>
+      <button class="copy-btn" onclick="copyBuilt()">Copiar</button>
+    </div>
+  </div>
+
+  <!-- Second-order patterns -->
+  <div class="card">
+    <div class="card-title"><span class="icon">⊕</span> Patrones con Relaciones Binarias</div>
+    <p>Para predicados con dos argumentos (relaciones), la estructura se extiende naturalmente:</p>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead><tr><th>Descripción</th><th>Fórmula</th></tr></thead>
+      <tbody>
+        <tr><td>x ama a y</td><td style="color:var(--accent2);font-family:'DM Mono',monospace;">A(x,y)</td></tr>
+        <tr><td>Alguien ama a Juan</td><td style="color:var(--accent2);font-family:'DM Mono',monospace;">∃x A(x,j)</td></tr>
+        <tr><td>Juan ama a todos</td><td style="color:var(--accent2);font-family:'DM Mono',monospace;">∀y A(j,y)</td></tr>
+        <tr><td>Todos se aman a sí mismos</td><td style="color:var(--accent2);font-family:'DM Mono',monospace;">∀x A(x,x)</td></tr>
+        <tr><td>Alguien es amado por todos</td><td style="color:var(--accent2);font-family:'DM Mono',monospace;">∃x∀y A(y,x)</td></tr>
+        <tr><td>Todos aman a alguien</td><td style="color:var(--accent2);font-family:'DM Mono',monospace;">∀x∃y A(x,y)</td></tr>
+        <tr><td>Nadie se odia a sí mismo</td><td style="color:var(--accent2);font-family:'DM Mono',monospace;">¬∃x O(x,x)</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p style="margin-top:14px;">⚠ <strong>Nota:</strong> El orden de cuantificadores cambia el significado: <code style="font-family:'DM Mono',monospace;background:var(--bg2);padding:2px 6px;border-radius:4px;">∃x∀y A(x,y)</code> ≠ <code style="font-family:'DM Mono',monospace;background:var(--bg2);padding:2px 6px;border-radius:4px;">∀y∃x A(x,y)</code>.</p>
+  </div>
+</div>
+
+</div><!-- /app -->
+
+<script>
+// ══════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════
+let direction = 'fol2nl'; // 'fol2nl' | 'nl2fol'
+
+// ══════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════
+function showTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ══════════════════════════════════════════════
+//  DIRECTION TOGGLE
+// ══════════════════════════════════════════════
+function setDir(dir) {
+  direction = dir;
+  const isFOL = dir === 'fol2nl';
+  document.getElementById('btn-fol2nl').classList.toggle('active', isFOL);
+  document.getElementById('btn-nl2fol').classList.toggle('active', !isFOL);
+  document.getElementById('sym-bar-wrap').style.display = isFOL ? '' : 'none';
+  document.getElementById('inp-label').textContent = isFOL ? 'Entrada — Fórmula FOL' : 'Entrada — Español';
+  document.getElementById('out-label').textContent = isFOL ? 'Salida — Lenguaje Natural' : 'Salida — Fórmula FOL';
+  document.getElementById('dir-label').textContent = isFOL ? 'FOL → Lenguaje Natural' : 'Lenguaje Natural → FOL';
+  const outArea = document.getElementById('t-output');
+  if (isFOL) {
+    outArea.classList.remove('fol-out');
+    document.getElementById('t-input').placeholder = '∀x(H(x) → M(x))';
+    outArea.placeholder = 'La traducción en español aparecerá aquí...';
+  } else {
+    outArea.classList.add('fol-out');
+    document.getElementById('t-input').placeholder = 'Todo ser humano es mortal.';
+    outArea.placeholder = 'La fórmula FOL aparecerá aquí...';
+  }
+  clearAll();
+}
+
+// ══════════════════════════════════════════════
+//  SYMBOL INSERT
+// ══════════════════════════════════════════════
+function ins(s) {
+  const ta = document.getElementById('t-input');
+  const pos = ta.selectionStart;
+  ta.value = ta.value.slice(0,pos) + s + ta.value.slice(pos);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = pos + s.length;
+}
+
+// ══════════════════════════════════════════════
+//  TRANSLATE via Claude API
+// ══════════════════════════════════════════════
+async function doTranslate() {
+  const input = document.getElementById('t-input').value.trim();
+  if (!input) return;
+
+  const btn = document.getElementById('translate-btn');
+  const spinner = document.getElementById('spinner');
+  const status = document.getElementById('status-chip');
+  const outEl = document.getElementById('t-output');
+  const analysisBox = document.getElementById('analysis-box');
+  const analysisBody = document.getElementById('analysis-body');
+
+  btn.classList.add('loading');
+  spinner.style.display = 'inline-block';
+  status.innerHTML = '';
+  outEl.value = '';
+  analysisBox.classList.remove('visible');
+
+  const systemPrompt = direction === 'fol2nl'
+    ? `Eres un experto en lógica de primer orden (FOL) y lingüística. Tu tarea es traducir fórmulas FOL al español claro y natural.
+
+Responde EXCLUSIVAMENTE en el siguiente formato JSON (sin markdown, sin bloques de código):
+{
+  "traduccion": "La traducción al español",
+  "analisis": "Análisis en HTML. Usa <strong> para términos clave y <code> para símbolos. Explica: (1) la estructura cuantificacional, (2) los predicados, (3) el conectivo principal, (4) equivalencias o paráfrasis alternativas. Máx 5 oraciones."
+}
+
+Reglas de traducción:
+- ∀x(F(x)→G(x)) = "Todo F es G" / "Para todo x, si F entonces G"
+- ∃x(F(x)∧G(x)) = "Existe un F que es G" / "Algún F es G"
+- ¬∃x F(x) = "No existe ningún F" / "Ningún individuo es F"
+- ¬∀x F(x) = "No todo es F" / "Algún individuo no es F"
+- Cuantificadores anidados: traduce de izquierda a derecha
+- Usa español académico fluido y natural`
+    : `Eres un experto en lógica de primer orden (FOL) y lingüística. Tu tarea es formalizar enunciados en español como fórmulas FOL precisas.
+
+Responde EXCLUSIVAMENTE en el siguiente formato JSON (sin markdown, sin bloques de código):
+{
+  "traduccion": "La fórmula FOL en notación estándar usando ∀ ∃ ¬ ∧ ∨ → ↔",
+  "analisis": "Análisis en HTML. Usa <strong> para términos clave y <code> para símbolos. Explica: (1) qué cuantificador usaste y por qué, (2) qué predicados definiste, (3) la estructura de la fórmula, (4) posibles formalizaciones alternativas. Máx 5 oraciones."
+}
+
+Reglas de formalización:
+- "Todo X es Y" → ∀x(X(x)→Y(x))
+- "Algún / existe un X que es Y" → ∃x(X(x)∧Y(x))
+- "Ningún X es Y" → ¬∃x(X(x)∧Y(x)) o ∀x(X(x)→¬Y(x))
+- "No todo X es Y" → ¬∀x(X(x)→Y(x)) o ∃x(X(x)∧¬Y(x))
+- Nombra predicados con mayúscula inicial. Variables con minúsculas (x,y,z).
+- Si hay ambigüedad, elige la formalización más estándar y menciona la alternativa.`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role:'user', content: input }]
+      })
+    });
+
+    if (!resp.ok) {
+      const errData = await resp.json().catch(()=>({}));
+      throw new Error(errData?.error?.message || `HTTP ${resp.status}`);
+    }
+
+    const data = await resp.json();
+    const raw = data.content?.[0]?.text || '';
+    // Strip markdown fences if model wraps anyway
+    const clean = raw.replace(/^```json\s*/,'').replace(/\s*```$/,'').trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(clean);
+    } catch(_) {
+      // Fallback: model returned plain text instead of JSON
+      parsed = { traduccion: clean, analisis: '' };
+    }
+
+    outEl.value = parsed.traduccion || '(sin resultado)';
+    if (parsed.analisis) {
+      analysisBody.innerHTML = parsed.analisis;
+      analysisBox.classList.add('visible');
+    }
+    status.innerHTML = '<span class="chip chip-ok">✓ Traducción completa</span>';
+
+  } catch(e) {
+    status.innerHTML = `<span class="chip chip-err">✗ ${e.message || 'Error al traducir'}</span>`;
+    outEl.value = '';
+    console.error(e);
+  } finally {
+    btn.classList.remove('loading');
+    spinner.style.display = 'none';
+  }
+}
+
+function clearAll() {
+  document.getElementById('t-input').value = '';
+  document.getElementById('t-output').value = '';
+  document.getElementById('status-chip').innerHTML = '';
+  document.getElementById('analysis-box').classList.remove('visible');
+}
+
+// ══════════════════════════════════════════════
+//  QUICK EXAMPLES
+// ══════════════════════════════════════════════
+const QUICK = [
+  { fol:'∀x(H(x) → M(x))', label:'Todo humano es mortal' },
+  { fol:'∃x(H(x) ∧ F(x))', label:'Existe un humano filósofo' },
+  { fol:'¬∃x(D(x) ∧ B(x))', label:'Ningún dios es mortal' },
+  { fol:'∀x∀y(A(x,y) → A(y,x))', label:'Amor simétrico' },
+  { fol:'∀x(P(x) ↔ ¬Q(x))', label:'P ssi no-Q' },
+  { fol:'∃x∀y R(x,y)', label:'Alguien R con todos' },
+  { fol:'∀x(P(x) → ∃y Q(x,y))', label:'Todo P tiene un Q' },
+];
+
+(function buildChips(){
+  const c = document.getElementById('quick-chips');
+  QUICK.forEach(ex => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-sm';
+    btn.style.cssText = 'font-size:.78rem;padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:white;color:var(--ink3);cursor:pointer;font-family:"DM Mono",monospace;';
+    btn.innerHTML = `<span style="color:var(--accent2)">${ex.fol}</span>`;
+    btn.title = ex.label;
+    btn.onclick = () => {
+      if (direction !== 'fol2nl') setDir('fol2nl');
+      document.getElementById('t-input').value = ex.fol;
+      doTranslate();
+    };
+    c.appendChild(btn);
+  });
+})();
+
+function loadRandom() {
+  const ex = QUICK[Math.floor(Math.random()*QUICK.length)];
+  if (direction !== 'fol2nl') setDir('fol2nl');
+  document.getElementById('t-input').value = ex.fol;
+  doTranslate();
+}
+
+// ══════════════════════════════════════════════
+//  EXAMPLES LIBRARY
+// ══════════════════════════════════════════════
+const EXAMPLES = [
+  {
+    section:'Clásicos de la Lógica',
+    items:[
+      { fol:'∀x(H(x) → M(x))', nl:'Todo ser humano es mortal.', tag:'Silogismo' },
+      { fol:'H(s)', nl:'Sócrates es un ser humano.', tag:'Proposición atómica' },
+      { fol:'M(s)', nl:'Sócrates es mortal.', tag:'Conclusión' },
+      { fol:'∀x∀y∀z((H(x,y)∧H(y,z))→H(x,z))', nl:'La humanidad es una relación transitiva.', tag:'Relación' },
+    ]
+  },
+  {
+    section:'Cuantificadores y Negación',
+    items:[
+      { fol:'¬∃x(D(x)∧M(x))', nl:'Ninguna deidad es mortal.', tag:'Negación exist.' },
+      { fol:'¬∀x P(x)', nl:'No todo individuo tiene la propiedad P.', tag:'Negación univ.' },
+      { fol:'∃x¬P(x)', nl:'Existe al menos un individuo que no tiene P.', tag:'Equivalente' },
+      { fol:'∀x(P(x)∨¬P(x))', nl:'Todo individuo tiene P o no la tiene (tercio excluso).', tag:'Tautología' },
+    ]
+  },
+  {
+    section:'Relaciones y Orden',
+    items:[
+      { fol:'∀x R(x,x)', nl:'R es reflexiva: todo individuo se relaciona consigo mismo.', tag:'Reflexividad' },
+      { fol:'∀x∀y(R(x,y)→R(y,x))', nl:'R es simétrica: si x se relaciona con y, entonces y con x.', tag:'Simetría' },
+      { fol:'∀x∀y∀z((R(x,y)∧R(y,z))→R(x,z))', nl:'R es transitiva.', tag:'Transitividad' },
+      { fol:'∀x¬R(x,x)', nl:'R es irreflexiva: nada se relaciona consigo mismo.', tag:'Irreflexividad' },
+    ]
+  },
+  {
+    section:'Matemáticas en FOL',
+    items:[
+      { fol:'∀x∃y(y > x)', nl:'Para todo número existe uno mayor.', tag:'Aritmética' },
+      { fol:'∃!x∀y(x+y=y)', nl:'Existe exactamente un elemento neutro de la suma.', tag:'Unicidad' },
+      { fol:'∀x∀y(x+y=y+x)', nl:'La suma es conmutativa.', tag:'Álgebra' },
+      { fol:'∀x(N(x)→∃y(N(y)∧y=s(x)))', nl:'Todo número natural tiene un sucesor.', tag:'Peano' },
+    ]
+  },
+  {
+    section:'Filosofía y Metafísica',
+    items:[
+      { fol:'∀x(P(x)→∃y(C(y)∧R(x,y)))', nl:'Toda propiedad instancia una categoría bajo la que cae.', tag:'Ontología' },
+      { fol:'∃x∀y(y=x)', nl:'Existe exactamente un individuo en el dominio.', tag:'Solipsismo' },
+      { fol:'∀x∀y(x=y→∀P(P(x)↔P(y)))', nl:'Cosas idénticas tienen las mismas propiedades (Leibniz).', tag:'Identidad' },
+      { fol:'∃x(D(x)∧∀y(D(y)→y=x))', nl:'Existe un único Dios.', tag:'Teología' },
+    ]
+  },
+];
+
+(function buildExamples(){
+  const cont = document.getElementById('examples-container');
+  EXAMPLES.forEach(sec => {
+    const title = document.createElement('div');
+    title.className = 'ex-section-title';
+    title.textContent = sec.section;
+    cont.appendChild(title);
+    const grid = document.createElement('div');
+    grid.className = 'ex-grid';
+    sec.items.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'ex-card';
+      card.innerHTML = `
+        <div class="ex-fol">${item.fol}</div>
+        <div class="ex-nl">"${item.nl}"</div>
+        <span class="ex-tag">${item.tag}</span>
+      `;
+      card.onclick = () => {
+        if (direction !== 'fol2nl') setDir('fol2nl');
+        // Activar pestaña Traducir directamente, sin doble disparo
+        document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+        document.getElementById('tab-traducir').classList.add('active');
+        document.querySelectorAll('.tab')[0].classList.add('active');
+        document.getElementById('t-input').value = item.fol;
+        doTranslate();
+      };
+      grid.appendChild(card);
+    });
+    cont.appendChild(grid);
+  });
+})();
+
+// ══════════════════════════════════════════════
+//  CONSTRUCTOR
+// ══════════════════════════════════════════════
+function buildFormula() {
+  const q = document.getElementById('b-quant').value;
+  const v = document.getElementById('b-var').value || 'x';
+  const dom = document.getElementById('b-dom').value || 'P';
+  const conn = document.getElementById('b-conn').value;
+  const neg = document.getElementById('b-neg').value;
+  const prop = document.getElementById('b-prop').value || 'Q';
+
+  document.getElementById('b-var-echo').textContent = v;
+  document.getElementById('b-var-echo2').textContent = v;
+
+  let formula;
+  if (q === '¬∃') {
+    formula = `¬∃${v}(${dom}(${v})${conn}${neg}${prop}(${v}))`;
+  } else if (q === '∃!') {
+    formula = `∃!${v}(${dom}(${v})${conn}${neg}${prop}(${v}))`;
+  } else {
+    formula = `${q}${v}(${dom}(${v})${conn}${neg}${prop}(${v}))`;
+  }
+  document.getElementById('built-formula').textContent = formula;
+}
+
+function sendToTranslator() {
+  const f = document.getElementById('built-formula').textContent;
+  if (direction !== 'fol2nl') setDir('fol2nl');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-traducir').classList.add('active');
+  document.querySelectorAll('.tab')[0].classList.add('active');
+  document.getElementById('t-input').value = f;
+  doTranslate();
+}
+
+function copyBuilt() {
+  const f = document.getElementById('built-formula').textContent;
+  navigator.clipboard.writeText(f).then(()=>{
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = '✓ Copiado';
+    setTimeout(()=>btn.textContent='Copiar', 1500);
+  });
+}
+
+buildFormula();
+
+// ══════════════════════════════════════════════
+//  INIT — translate default example
+// ══════════════════════════════════════════════
+window.addEventListener('load', ()=>{
+  document.getElementById('t-input').value = '∀x(H(x) → M(x))';
+  doTranslate();
+});
+</script>
+</body>
+</html>
